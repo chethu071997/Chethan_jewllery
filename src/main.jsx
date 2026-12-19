@@ -1,69 +1,211 @@
-import React, {useEffect, useMemo, useState} from 'react';
-import {createRoot} from 'react-dom/client';
-import {Receipt, Plus, Trash2, Printer, History, Settings, Gem, IndianRupee, Search, Download, Package, Users, Menu, X} from 'lucide-react';
-import './style.css';
+import React, { useMemo, useState } from "react";
 
-const money = n => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(n)||0);
-const today = () => new Date().toISOString().slice(0,10);
-const load = (k,d) => {try{return JSON.parse(localStorage.getItem(k)) ?? d}catch{return d}};
-const save = (k,v) => localStorage.setItem(k,JSON.stringify(v));
+const money = (n) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(Number(n) || 0);
 
-function App(){
- const [tab,setTab]=useState('billing');
- const [bills,setBills]=useState(()=>load('cj_bills',[]));
- const [rates,setRates]=useState(()=>load('cj_rates',{gold:7200,silver:90}));
- const [settings,setSettings]=useState(()=>load('cj_settings',{name:'Chethan Jewellers',address:'',phone:'',gstin:'',state:'Karnataka',invoicePrefix:'CJ'}));
- const [customers,setCustomers]=useState(()=>load('cj_customers',[]));
- const [customer,setCustomer]=useState({name:'',phone:'',address:'',gstin:''});
- const [metal,setMetal]=useState('Gold');
- const [purity,setPurity]=useState('22K');
- const [weight,setWeight]=useState(''); const [wastage,setWastage]=useState(''); const [making,setMaking]=useState('');
- const [stone,setStone]=useState('0'); const [discount,setDiscount]=useState('0'); const [gst,setGst]=useState(3);
- const [description,setDescription]=useState(''); const [items,setItems]=useState([]);
- const [search,setSearch]=useState(''); const [notice,setNotice]=useState('');
- useEffect(()=>save('cj_bills',bills),[bills]); useEffect(()=>save('cj_rates',rates),[rates]); useEffect(()=>save('cj_settings',settings),[settings]); useEffect(()=>save('cj_customers',customers),[customers]);
- const rate=metal==='Gold'?Number(rates.gold):Number(rates.silver);
- const purityFactor=metal==='Gold'?({'24K':1,'22K':22/24,'18K':18/24}[purity]||22/24):1;
- const netWeight=Number(weight||0)*(1+Number(wastage||0)/100);
- const metalValue=netWeight*rate*purityFactor;
- const makingValue=Number(weight||0)*Number(making||0);
- const lineTotal=metalValue+makingValue+Number(stone||0);
- const invoiceTotal=items.reduce((s,x)=>s+x.total,0);
- const discountValue=Math.min(invoiceTotal,Number(discount||0));
- const taxable=Math.max(0,invoiceTotal-discountValue);
- const gstAmount=taxable*Number(gst)/100;
- const total=taxable+gstAmount;
- const nextNo=`${settings.invoicePrefix}-${String(bills.length+1).padStart(4,'0')}`;
- const addItem=()=>{
-  if(Number(weight)<=0){setNotice('Enter a valid item weight.');return}
-  const item={id:Date.now(),metal,purity,description:description||`${purity} ${metal}`,weight:Number(weight),wastage:Number(wastage||0),makingRate:Number(making||0),stone:Number(stone||0),rate,purityFactor,metalValue,makingValue,total:lineTotal};
-  setItems([...items,item]); setWeight('');setWastage('');setMaking('');setStone('0');setDescription('');setNotice('Item added to bill.');
- };
- const saveBill=()=>{
-  if(!customer.name.trim()||!items.length){setNotice('Enter customer name and add at least one item.');return}
-  const bill={id:Date.now(),number:nextNo,date:today(),customer:{...customer},items:[...items],subtotal:invoiceTotal,discount:discountValue,taxable,gstRate:Number(gst),gstAmount,total};
-  setBills([bill,...bills]); if(!customers.some(c=>c.phone&&c.phone===customer.phone))setCustomers([{...customer},...customers]);
-  setItems([]);setCustomer({name:'',phone:'',address:'',gstin:''});setDiscount('0');setNotice(`Saved ${bill.number}. Use Print from invoice history.`);
- };
- const printBill=(bill)=>{
-  const w=window.open('','_blank','width=900,height=700'); if(!w){setNotice('Allow pop-ups to print invoice.');return}
-  const rows=bill.items.map((x,i)=>`<tr><td>${i+1}</td><td>${x.description}</td><td>${x.weight.toFixed(3)} g</td><td>${money(x.rate)}</td><td>${money(x.metalValue)}</td><td>${money(x.makingValue+x.stone)}</td><td>${money(x.total)}</td></tr>`).join('');
-  w.document.write(`<!doctype html><html><head><title>${bill.number}</title><style>body{font:14px Arial;margin:32px;color:#222}h1{margin:0;color:#18323c}small{color:#555}.top{display:flex;justify-content:space-between;border-bottom:2px solid #18323c;padding-bottom:15px}.meta{display:flex;justify-content:space-between;margin:22px 0}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #bbb;padding:9px;text-align:left}th{background:#eee}.tot{margin:20px 0 0 auto;width:280px}.tot div{display:flex;justify-content:space-between;padding:5px}.grand{font-size:19px;font-weight:bold;border-top:2px solid #222}.foot{margin-top:55px;text-align:right}</style></head><body><div class="top"><div><h1>${settings.name}</h1><p>${settings.address||''}<br/>Phone: ${settings.phone||''}<br/>GSTIN: ${settings.gstin||'—'}</p></div><div><h2>TAX INVOICE</h2><b>${bill.number}</b><br/>Date: ${bill.date}</div></div><div class="meta"><div><b>Bill To</b><br/>${bill.customer.name}<br/>${bill.customer.phone||''}<br/>${bill.customer.address||''}<br/>GSTIN: ${bill.customer.gstin||'—'}</div><div><b>Place of supply:</b> ${settings.state}</div></div><table><thead><tr><th>#</th><th>Item</th><th>Weight</th><th>Rate/g</th><th>Metal value</th><th>Making + stone</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table><div class="tot"><div><span>Subtotal</span><b>${money(bill.subtotal)}</b></div><div><span>Discount</span><b>-${money(bill.discount)}</b></div><div><span>Taxable value</span><b>${money(bill.taxable)}</b></div><div><span>GST (${bill.gstRate}%)</span><b>${money(bill.gstAmount)}</b></div><div class="grand"><span>Total</span><b>${money(bill.total)}</b></div></div><p>GST split (intra-state): CGST ${money(bill.gstAmount/2)} + SGST ${money(bill.gstAmount/2)}</p><div class="foot">For ${settings.name}<br/><br/><br/>Authorised Signatory</div></body></html>`);
-  w.document.close();w.focus();w.print();
- };
- const filtered=bills.filter(b=>`${b.number} ${b.customer.name} ${b.customer.phone}`.toLowerCase().includes(search.toLowerCase()));
- const exportCSV=()=>{const rows=[['Invoice','Date','Customer','Phone','Subtotal','Discount','GST','Total'],...bills.map(b=>[b.number,b.date,b.customer.name,b.customer.phone,b.subtotal,b.discount,b.gstAmount,b.total])];const csv=rows.map(r=>r.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='chethan-jewellers-sales.csv';a.click();URL.revokeObjectURL(a.href)};
- return <div className="app"><aside className="sidebar"><div className="brand"><Gem/><div><b>CHETHAN</b><span>JEWELLERS</span></div></div><div className="nav">{[['billing',Receipt,'New Billing'],['history',History,'Invoice History'],['customers',Users,'Customers'],['settings',Settings,'Settings']].map(([id,Icon,label])=><button className={tab===id?'active':''} onClick={()=>setTab(id)} key={id}><Icon size={18}/>{label}</button>)}</div><div className="sidefoot">Jewellery billing<br/><small>Gold & Silver • GST</small></div></aside>
- <main><header><div><div className="eyebrow">JEWELLERY MANAGEMENT</div><h1>{tab==='billing'?'Create invoice':tab==='history'?'Invoice history':tab==='customers'?'Customers':'Business settings'}</h1></div><div className="ratebox"><label>Today's rates / gram</label><div><span>Gold ₹ <input type="number" value={rates.gold} onChange={e=>setRates({...rates,gold:e.target.value})}/></span><span>Silver ₹ <input type="number" value={rates.silver} onChange={e=>setRates({...rates,silver:e.target.value})}/></span></div></div></header>
- {notice&&<div className="notice" onClick={()=>setNotice('')}>{notice} <X size={15}/></div>}
- {tab==='billing'&&<div className="layout"><section className="panel"><div className="sectionhead"><h2>Customer details</h2><span className="muted">Invoice {nextNo}</span></div><div className="fields"><label>Customer name *<input value={customer.name} onChange={e=>setCustomer({...customer,name:e.target.value})} placeholder="Enter customer name"/></label><label>Mobile number<input value={customer.phone} onChange={e=>setCustomer({...customer,phone:e.target.value})} placeholder="10-digit mobile"/></label><label className="wide">Address<input value={customer.address} onChange={e=>setCustomer({...customer,address:e.target.value})} placeholder="Customer address"/></label><label>Customer GSTIN (optional)<input value={customer.gstin} onChange={e=>setCustomer({...customer,gstin:e.target.value})} placeholder="GSTIN"/></label></div>
- <hr/><div className="sectionhead"><h2>Add jewellery item</h2><span className="muted">Rate: {money(rate)}/g</span></div><div className="fields"><label>Metal<select value={metal} onChange={e=>{setMetal(e.target.value);setPurity(e.target.value==='Gold'?'22K':'Silver')}}><option>Gold</option><option>Silver</option></select></label><label>Purity<select value={purity} onChange={e=>setPurity(e.target.value)}>{(metal==='Gold'?['24K','22K','18K']:['Silver']).map(x=><option key={x}>{x}</option>)}</select></label><label className="wide">Item description<input value={description} onChange={e=>setDescription(e.target.value)} placeholder="e.g. Gold chain / Silver anklet"/></label><label>Gross weight (grams)<input type="number" min="0" step="0.001" value={weight} onChange={e=>setWeight(e.target.value)} placeholder="0.000"/></label><label>Wastage (%)<input type="number" min="0" step="0.1" value={wastage} onChange={e=>setWastage(e.target.value)} placeholder="0"/></label><label>Making charge (₹ / gram)<input type="number" min="0" value={making} onChange={e=>setMaking(e.target.value)} placeholder="0"/></label><label>Stone / other charges (₹)<input type="number" min="0" value={stone} onChange={e=>setStone(e.target.value)}/></label></div>
- <div className="calc"><div><span>Metal value</span><b>{money(metalValue)}</b></div><div><span>Making charges</span><b>{money(makingValue)}</b></div><div><span>Stone / other</span><b>{money(stone)}</b></div><div className="totalrow"><span>Item total</span><b>{money(lineTotal)}</b></div></div><button className="primary" onClick={addItem}><Plus size={17}/> Add item to invoice</button>
- </section><section className="panel billpanel"><div className="sectionhead"><h2>Invoice summary</h2><Receipt/></div>{items.length===0?<div className="empty"><Package size={34}/><b>No items added</b><span>Add gold or silver jewellery to start billing.</span></div>:<div className="itemlist">{items.map((x,i)=><div className="billitem" key={x.id}><div><b>{x.description}</b><small>{x.weight}g · {x.purity} · Wastage {x.wastage}%</small></div><b>{money(x.total)}</b><button className="iconbtn" onClick={()=>setItems(items.filter(y=>y.id!==x.id))}><Trash2 size={16}/></button></div>)}</div>}
- <div className="billcontrols"><label>Discount (₹)<input type="number" min="0" value={discount} onChange={e=>setDiscount(e.target.value)}/></label><label>GST rate<select value={gst} onChange={e=>setGst(Number(e.target.value))}><option value="3">3% jewellery GST</option><option value="0">0% (no GST)</option></select></label></div><div className="calc summary"><div><span>Subtotal</span><b>{money(invoiceTotal)}</b></div><div><span>Discount</span><b>− {money(discountValue)}</b></div><div><span>Taxable amount</span><b>{money(taxable)}</b></div><div><span>GST ({gst}%)</span><b>{money(gstAmount)}</b></div><div className="totalrow"><span>Grand total</span><b>{money(total)}</b></div><small>Intra-state GST split: CGST {money(gstAmount/2)} + SGST {money(gstAmount/2)}</small></div><button className="primary full" disabled={!items.length||!customer.name.trim()} onClick={saveBill}>Save invoice</button><p className="hint">Saved invoices can be printed or exported from Invoice History.</p></section></div>}
- {tab==='history'&&<section className="panel"><div className="toolbar"><div className="search"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search invoice or customer"/></div><button className="secondary" onClick={exportCSV}><Download size={16}/> Export CSV</button></div><div className="tablewrap"><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Phone</th><th>Total</th><th></th></tr></thead><tbody>{filtered.map(b=><tr key={b.id}><td><b>{b.number}</b></td><td>{b.date}</td><td>{b.customer.name}</td><td>{b.customer.phone||'—'}</td><td><b>{money(b.total)}</b></td><td><button className="secondary small" onClick={()=>printBill(b)}><Printer size={15}/> Print</button></td></tr>)}</tbody></table>{!filtered.length&&<div className="empty">No invoices found.</div>}</div></section>}
- {tab==='customers'&&<section className="panel"><h2>Customer records</h2><div className="tablewrap"><table><thead><tr><th>Name</th><th>Mobile</th><th>Address</th><th>GSTIN</th></tr></thead><tbody>{customers.map((c,i)=><tr key={i}><td>{c.name}</td><td>{c.phone||'—'}</td><td>{c.address||'—'}</td><td>{c.gstin||'—'}</td></tr>)}</tbody></table>{!customers.length&&<div className="empty">Customer records will appear after saving an invoice.</div>}</div></section>}
- {tab==='settings'&&<section className="panel settings"><h2>Shop details</h2><p className="muted">These details appear on printed invoices.</p><div className="fields"><label>Shop name<input value={settings.name} onChange={e=>setSettings({...settings,name:e.target.value})}/></label><label>Phone<input value={settings.phone} onChange={e=>setSettings({...settings,phone:e.target.value})}/></label><label className="wide">Address<input value={settings.address} onChange={e=>setSettings({...settings,address:e.target.value})}/></label><label>GSTIN<input value={settings.gstin} onChange={e=>setSettings({...settings,gstin:e.target.value})}/></label><label>State<select value={settings.state} onChange={e=>setSettings({...settings,state:e.target.value})}><option>Karnataka</option><option>Other state</option></select></label><label>Invoice prefix<input value={settings.invoicePrefix} onChange={e=>setSettings({...settings,invoicePrefix:e.target.value})}/></label></div><div className="notice info">Data is currently stored in this browser on this device. For secure syncing between mobile and computer, connect a cloud database before using it for live shop records.</div></section>}
- <footer>© {new Date().getFullYear()} {settings.name} · Jewellery billing</footer></main></div>
+const number = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+export default function App() {
+  const [shopName, setShopName] = useState("ಚೇತನ್ ಜ್ಯುವೆಲ್ಲರ್ಸ್");
+  const [customer, setCustomer] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [billNo, setBillNo] = useState("1");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+
+  const [goldRate24, setGoldRate24] = useState("15000");
+  const [purity, setPurity] = useState("22");
+  const [weight, setWeight] = useState("");
+  const [makingPerGram, setMakingPerGram] = useState("0");
+  const [wastagePercent, setWastagePercent] = useState("0");
+  const [extraAmount, setExtraAmount] = useState("0");
+  const [gstEnabled, setGstEnabled] = useState(true);
+
+  const [oldGoldEnabled, setOldGoldEnabled] = useState(false);
+  const [oldWeight, setOldWeight] = useState("");
+  const [oldPurity, setOldPurity] = useState("22");
+  const [oldDeduction, setOldDeduction] = useState("0");
+
+  const [itemName, setItemName] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const calc = useMemo(() => {
+    const rate24 = number(goldRate24);
+    const goldRate = rate24 * (number(purity) / 24);
+    const goldValue = number(weight) * goldRate;
+    const making = number(weight) * number(makingPerGram);
+    const wastageWeight = number(weight) * (number(wastagePercent) / 100);
+    const wastageValue = wastageWeight * goldRate;
+    const extra = number(extraAmount);
+    const taxable = goldValue + making + wastageValue + extra;
+    const gst = gstEnabled ? taxable * 0.03 : 0;
+
+    const oldRate = rate24 * (number(oldPurity) / 24);
+    const oldGross = oldGoldEnabled ? number(oldWeight) * oldRate : 0;
+    const deduction = oldGoldEnabled ? oldGross * (number(oldDeduction) / 100) : 0;
+    const oldNet = oldGross - deduction;
+    const total = taxable + gst;
+    const payable = Math.max(0, total - oldNet);
+
+    return {
+      goldRate,
+      goldValue,
+      making,
+      wastageWeight,
+      wastageValue,
+      extra,
+      taxable,
+      gst,
+      total,
+      oldRate,
+      oldGross,
+      deduction,
+      oldNet,
+      payable,
+    };
+  }, [
+    goldRate24, purity, weight, makingPerGram, wastagePercent, extraAmount,
+    gstEnabled, oldGoldEnabled, oldWeight, oldPurity, oldDeduction,
+  ]);
+
+  const reset = () => {
+    setCustomer(""); setMobile(""); setItemName(""); setWeight("");
+    setMakingPerGram("0"); setWastagePercent("0"); setExtraAmount("0");
+    setOldGoldEnabled(false); setOldWeight(""); setOldPurity("22");
+    setOldDeduction("0"); setNotes("");
+  };
+
+  return (
+    <main className="app">
+      <style>{`
+        *{box-sizing:border-box} body{margin:0;background:#f4f6f8;font-family:Arial,"Noto Sans Kannada",sans-serif;color:#202733}
+        .app{max-width:1050px;margin:0 auto;padding:22px}.top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+        h1{font-size:25px;margin:0;color:#7b4b13} h2{font-size:18px;margin:0 0 14px;color:#69400e}
+        .sub{color:#697586;font-size:13px;margin-top:5px}.card{background:white;border:1px solid #e3e7ec;border-radius:13px;padding:18px;margin:14px 0;box-shadow:0 2px 8px #16203308}
+        .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:6px}
+        label{font-size:13px;color:#475467;font-weight:600}input,select,textarea{width:100%;border:1px solid #cfd6df;border-radius:8px;padding:10px 11px;font-size:15px;background:white;color:#17202b;min-width:0}
+        input:focus,select:focus,textarea:focus{outline:2px solid #e9c58d;border-color:#b77a2b}
+        .hint{font-size:12px;color:#687385}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.check{display:flex;align-items:center;gap:8px;font-size:14px}.check input{width:auto}
+        .conversion{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}.kbox{background:#fff8ed;border:1px solid #f0dfc4;border-radius:9px;padding:10px;text-align:center}
+        .kbox b{display:block;font-size:14px;color:#77470f}.kbox span{font-size:12px;color:#6b7280}
+        .summary{display:grid;grid-template-columns:1fr auto;gap:9px 15px;font-size:14px}.summary .total{font-weight:700;font-size:18px;border-top:1px solid #e4e7ec;padding-top:12px;margin-top:4px}
+        .pay{background:#fff6e8;border:1px solid #edcf9f;border-radius:10px;padding:15px;margin-top:15px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+        .pay strong{font-size:23px;color:#874d08}.buttons{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+        button{border:0;border-radius:8px;padding:11px 16px;font-weight:700;cursor:pointer;background:#87520f;color:white;font-size:14px}
+        button.secondary{background:#e9edf2;color:#263342}button:active{transform:translateY(1px)}
+        .invoice{display:none}.muted{color:#667085}.foot{font-size:12px;color:#667085;margin-top:12px}
+        @media(max-width:700px){.app{padding:12px}.grid{grid-template-columns:1fr 1fr}.conversion{grid-template-columns:repeat(3,1fr)}}
+        @media(max-width:440px){.grid{grid-template-columns:1fr}.conversion{grid-template-columns:repeat(2,1fr)}}
+        @media print{body{background:white}.app{max-width:none;padding:0}.no-print{display:none!important}.card{box-shadow:none;break-inside:avoid}.invoice{display:block}.app{font-size:12px}}
+      `}</style>
+
+      <div className="top">
+        <div>
+          <h1>{shopName}</h1>
+          <div className="sub">ಚಿನ್ನ ಮತ್ತು ಬೆಳ್ಳಿ ಬಿಲ್ಲಿಂಗ್</div>
+        </div>
+        <div className="row no-print">
+          <button className="secondary" onClick={() => window.print()}>ಬಿಲ್ ಪ್ರಿಂಟ್ / PDF</button>
+          <button className="secondary" onClick={reset}>ಹೊಸ ಬಿಲ್</button>
+        </div>
+      </div>
+
+      <section className="card">
+        <h2>ಅಂಗಡಿ ಮತ್ತು ಗ್ರಾಹಕರ ವಿವರ</h2>
+        <div className="grid">
+          <div className="field"><label>ಅಂಗಡಿ ಹೆಸರು</label><input value={shopName} onChange={e=>setShopName(e.target.value)} /></div>
+          <div className="field"><label>ಬಿಲ್ ಸಂಖ್ಯೆ</label><input value={billNo} onChange={e=>setBillNo(e.target.value)} /></div>
+          <div className="field"><label>ದಿನಾಂಕ</label><input type="date" value={date} onChange={e=>setDate(e.target.value)} /></div>
+          <div className="field"><label>ಗ್ರಾಹಕರ ಹೆಸರು</label><input placeholder="Customer name" value={customer} onChange={e=>setCustomer(e.target.value)} /></div>
+          <div className="field"><label>ಮೊಬೈಲ್ ಸಂಖ್ಯೆ</label><input inputMode="numeric" placeholder="Mobile number" value={mobile} onChange={e=>setMobile(e.target.value)} /></div>
+          <div className="field"><label>ಆಭರಣದ ಹೆಸರು</label><input placeholder="ಉದಾ: Chain / Ring" value={itemName} onChange={e=>setItemName(e.target.value)} /></div>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>ಚಿನ್ನದ ದರ ಮತ್ತು ಕ್ಯಾರೆಟ್ ಪರಿವರ್ತನೆ</h2>
+        <div className="grid">
+          <div className="field"><label>24 ಕ್ಯಾರೆಟ್ ದರ (₹ / ಗ್ರಾಂ)</label><input type="number" min="0" value={goldRate24} onChange={e=>setGoldRate24(e.target.value)} /></div>
+          <div className="field"><label>ಬಿಲ್ಲಿನ ಚಿನ್ನದ ಕ್ಯಾರೆಟ್</label><select value={purity} onChange={e=>setPurity(e.target.value)}><option value="24">24K (999)</option><option value="22">22K (916)</option><option value="20">20K</option><option value="18">18K (750)</option><option value="14">14K</option></select></div>
+          <div className="field"><label>ಆಯ್ದ ಕ್ಯಾರೆಟ್ ದರ</label><input readOnly value={money(calc.goldRate) + " / ಗ್ರಾಂ"} /></div>
+        </div>
+        <div className="conversion">
+          {[24,22,20,18,14].map(k=><div className="kbox" key={k}><b>{k}K</b><span>{money(number(goldRate24)*k/24)} / ಗ್ರಾಂ</span></div>)}
+        </div>
+        <div className="hint" style={{marginTop:9}}>ಲೆಕ್ಕಾಚಾರ: 24K ದರ × ಕ್ಯಾರೆಟ್ ÷ 24. ಇದು ಅಂದಾಜು ಪರಿವರ್ತನೆ; ಅಂಗಡಿಯ ನಿಗದಿತ ದರವನ್ನು ಕೈಯಾರೆ ಬದಲಾಯಿಸಬಹುದು.</div>
+      </section>
+
+      <section className="card">
+        <h2>ಹೊಸ ಚಿನ್ನದ ಬಿಲ್ ವಿವರ</h2>
+        <div className="grid">
+          <div className="field"><label>ಚಿನ್ನದ ತೂಕ (ಗ್ರಾಂ)</label><input type="number" min="0" step="0.001" value={weight} onChange={e=>setWeight(e.target.value)} placeholder="ಉದಾ: 10.500" /></div>
+          <div className="field"><label>ಮೇಕಿಂಗ್ ಚಾರ್ಜ್ (₹ / ಗ್ರಾಂ)</label><input type="number" min="0" value={makingPerGram} onChange={e=>setMakingPerGram(e.target.value)} /></div>
+          <div className="field"><label>ವೇಸ್ಟೇಜ್ (%)</label><input type="number" min="0" step="0.01" value={wastagePercent} onChange={e=>setWastagePercent(e.target.value)} /></div>
+          <div className="field"><label>ಹೆಚ್ಚುವರಿ ಮೊತ್ತ (₹)</label><input type="number" min="0" value={extraAmount} onChange={e=>setExtraAmount(e.target.value)} /></div>
+          <div className="field"><label>GST</label><label className="check"><input type="checkbox" checked={gstEnabled} onChange={e=>setGstEnabled(e.target.checked)} /> 3% GST ಸೇರಿಸಿ</label></div>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="row" style={{justifyContent:"space-between"}}>
+          <h2 style={{margin:0}}>ಹಳೆಯ ಚಿನ್ನ ಕಡಿತ (Old Gold Less)</h2>
+          <label className="check"><input type="checkbox" checked={oldGoldEnabled} onChange={e=>setOldGoldEnabled(e.target.checked)} /> ಹಳೆಯ ಚಿನ್ನ ಸೇರಿಸಿ</label>
+        </div>
+        {oldGoldEnabled && <div className="grid" style={{marginTop:14}}>
+          <div className="field"><label>ಹಳೆಯ ಚಿನ್ನದ ತೂಕ (ಗ್ರಾಂ)</label><input type="number" min="0" step="0.001" value={oldWeight} onChange={e=>setOldWeight(e.target.value)} /></div>
+          <div className="field"><label>ಹಳೆಯ ಚಿನ್ನದ ಕ್ಯಾರೆಟ್</label><select value={oldPurity} onChange={e=>setOldPurity(e.target.value)}><option value="24">24K (999)</option><option value="22">22K (916)</option><option value="20">20K</option><option value="18">18K (750)</option><option value="14">14K</option></select></div>
+          <div className="field"><label>ಕಡಿತ (%)</label><input type="number" min="0" max="100" step="0.01" value={oldDeduction} onChange={e=>setOldDeduction(e.target.value)} /></div>
+          <div className="field"><label>ಹಳೆಯ ಚಿನ್ನದ ದರ (₹ / ಗ್ರಾಂ)</label><input readOnly value={money(calc.oldRate)} /></div>
+          <div className="field"><label>ಕಡಿತಕ್ಕೂ ಮುಂಚಿನ ಮೊತ್ತ</label><input readOnly value={money(calc.oldGross)} /></div>
+          <div className="field"><label>ಕಡಿತದ ಮೊತ್ತ</label><input readOnly value={money(calc.deduction)} /></div>
+        </div>}
+      </section>
+
+      <section className="card">
+        <h2>ಬಿಲ್ ಲೆಕ್ಕಾಚಾರ</h2>
+        <div className="summary">
+          <span>ಚಿನ್ನದ ಮೊತ್ತ ({number(weight).toFixed(3)} ಗ್ರಾಂ)</span><b>{money(calc.goldValue)}</b>
+          <span>ಮೇಕಿಂಗ್ ಚಾರ್ಜ್</span><b>{money(calc.making)}</b>
+          <span>ವೇಸ್ಟೇಜ್ ತೂಕ</span><b>{calc.wastageWeight.toFixed(3)} ಗ್ರಾಂ</b>
+          <span>ವೇಸ್ಟೇಜ್ ಮೊತ್ತ</span><b>{money(calc.wastageValue)}</b>
+          <span>ಹೆಚ್ಚುವರಿ ಮೊತ್ತ</span><b>{money(calc.extra)}</b>
+          <span>ಉಪಮೊತ್ತ</span><b>{money(calc.taxable)}</b>
+          <span>GST (3%) {gstEnabled ? "" : "— ಅನ್ವಯಿಸಿಲ್ಲ"}</span><b>{money(calc.gst)}</b>
+          <span className="total">ಒಟ್ಟು ಮೊತ್ತ</span><b className="total">{money(calc.total)}</b>
+          {oldGoldEnabled && <><span>ಹಳೆಯ ಚಿನ್ನದ ಮೌಲ್ಯ ಕಡಿತ</span><b>− {money(calc.oldNet)}</b></>}
+        </div>
+        <div className="pay"><b>ಗ್ರಾಹಕರು ಪಾವತಿಸಬೇಕಾದ ಮೊತ್ತ</b><strong>{money(calc.payable)}</strong></div>
+        <div className="field" style={{marginTop:14}}><label>ಟಿಪ್ಪಣಿ</label><textarea rows="2" value={notes} onChange={e=>setNotes(e.target.value)} placeholder="ಹೆಚ್ಚುವರಿ ಮಾಹಿತಿ..." /></div>
+        <div className="buttons no-print">
+          <button onClick={()=>window.print()}>ಬಿಲ್ ಪ್ರಿಂಟ್ / PDF</button>
+          <button className="secondary" onClick={reset}>ಹೊಸ ಬಿಲ್ ಪ್ರಾರಂಭಿಸಿ</button>
+        </div>
+        <div className="foot">ಸೂಚನೆ: ಇದು ಲೆಕ್ಕಾಚಾರದ ಮಾದರಿ. ನಿಜವಾದ ಬಿಲ್ಲಿಂಗ್‌ಗೆ ಅಂಗಡಿಯ ದರ, ಶುದ್ಧತೆ ಪರೀಕ್ಷೆ ಮತ್ತು ಅನ್ವಯಿಸುವ ತೆರಿಗೆ ನಿಯಮಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.</div>
+      </section>
+
+      <section className="card invoice">
+        <h2>ಬಿಲ್ / INVOICE</h2>
+        <p><b>{shopName}</b></p>
+        <p>ಬಿಲ್ ಸಂಖ್ಯೆ: {billNo}　ದಿನಾಂಕ: {date}</p>
+        <p>ಗ್ರಾಹಕರು: {customer || "—"}　ಮೊಬೈಲ್: {mobile || "—"}</p>
+        <p>ಆಭರಣ: {itemName || "—"}　ಕ್ಯಾರೆಟ್: {purity}K　ತೂಕ: {number(weight).toFixed(3)} ಗ್ರಾಂ</p>
+        <hr />
+        <div className="summary">
+          <span>ಚಿನ್ನದ ಮೊತ್ತ</span><b>{money(calc.goldValue)}</b>
+          <span>ಮೇಕಿಂಗ್ ಚಾರ್ಜ್</span><b>{money(calc.making)}</b>
+          <span>ವೇಸ್ಟೇಜ್ ({wastagePercent}%)</span><b>{money(calc.wastageValue)}</b>
+          <span>ಹೆಚ್ಚುವರಿ ಮೊತ್ತ</span><b>{money(calc.extra)}</b>
+          <span>ಉಪಮೊತ್ತ</span><b>{money(calc.taxable)}</b>
+          <span>GST</span><b>{money(calc.gst)}</b>
+          <span>ಒಟ್ಟು</span><b>{money(calc.total)}</b>
+          {oldGoldEnabled && <><span>ಹಳೆಯ ಚಿನ್ನ ಕಡಿತ</span><b>− {money(calc.oldNet)}</b></>}
+          <span className="total">ಪಾವತಿಸಬೇಕಾದ ಮೊತ್ತ</span><b className="total">{money(calc.payable)}</b>
+        </div>
+        {notes && <p>ಟಿಪ್ಪಣಿ: {notes}</p>}
+      </section>
+    </main>
+  );
 }
-createRoot(document.getElementById('root')).render(<App/>);
